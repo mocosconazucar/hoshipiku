@@ -39,7 +39,7 @@ if (CONFIG.apiKey && !CONFIG.apiKey.startsWith('PEGA')) {
       return o;
     };
 
-    nube.subir = async (f, perfil) => {
+    nube.subir = async (f, perfil, desc = '') => {
       const u = await anon(), R = window.reducir, id = S.doc(col).id, imgs = {};
       const poses = f.poses.slice(0, 4);
       for (let i = 0; i < poses.length; i++) imgs['p' + i] = await R(poses[i], 640, 'webp', .85);
@@ -50,7 +50,7 @@ if (CONFIG.apiKey && !CONFIG.apiKey.startsWith('PEGA')) {
       const thumb = await R(poses[0], 300, 'webp', .8, false, 200000);
       const b = S.writeBatch(db);
       b.set(S.doc(db, 'filtros', id), {
-        nombre: f.nombre.slice(0, 30), color: f.color, frase: (f.frase || '').slice(0, 12), fondo,
+        nombre: f.nombre.slice(0, 30), desc: String(desc || '').slice(0, 140), color: f.color, frase: (f.frase || '').slice(0, 12), fondo,
         estado: 'pendiente', uid: u.uid, autor: { nombre: perfil.nombre, foto: perfil.foto },
         thumb, npos: poses.length, ndec: propias.length, creado: S.serverTimestamp()
       });

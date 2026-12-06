@@ -103,3 +103,7 @@ option{color:#1b1d22}input[type=color]{height:46px}.check{flex-direction:row}
 .perfil-chip span{display:flex;flex-direction:column}
 .perfil-chip small{font:11px 'JetBrains Mono',monospace;color:var(--hielo)}
 .tarjeta .autor{position:absolute;z-index:2;left:10px;top:10px;width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid #fff}
+
+textarea{background:rgba(255,255,255,.09);border:1px solid var(--linea);border-radius:14px;padding:10px;width:100%;font-size:16px;resize:none;font-family:inherit}
+.tarjeta .info{display:flex;flex-direction:column;min-width:0;flex:1}
+.tarjeta .desc{font-size:12px;opacity:.85;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

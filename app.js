@@ -17,7 +17,8 @@ async function pintar(){
   ver.forEach((f,i)=>{
     const t=el('div','tarjeta vidrio');t.style.setProperty('--c',f.color);t.style.animationDelay=i*.08+'s';
     const b=el('button','abrir'),x=el('span','txt'),a=el('span','arte'),im=el('img');
-    x.append(el('strong','',f.nombre),el('small','',tab==='comunidad'?(f.estado==='pendiente'?'⏳ pendiente · ':'')+'por '+(f.autor?.nombre||'?'):'abrir cámara →'));im.src=tab==='comunidad'?f.thumb:f.poses[0];im.alt='';a.append(im);b.append(x,a);b.onclick=()=>tab==='comunidad'?abrirNube(f):abrir(f);t.append(b);
+    const sub=tab==='comunidad'?(f.estado==='pendiente'?'⏳ pendiente · ':'')+'por '+(f.autor?.nombre||'?'):'abrir cámara →';
+    if(tab==='comunidad'&&f.desc){const info=el('span','info');info.append(el('strong','',f.nombre),el('span','desc',f.desc));x.append(info,el('small','',sub))}else x.append(el('strong','',f.nombre),el('small','',sub));im.src=tab==='comunidad'?f.thumb:f.poses[0];im.alt='';a.append(im);b.append(x,a);b.onclick=()=>tab==='comunidad'?abrirNube(f):abrir(f);t.append(b);
     if(tab==='mios'){const d=el('button','borrar');d.innerHTML='<svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';d.ariaLabel='borrar';d.onclick=async()=>{if(confirm('¿Borrar '+f.nombre+'?')){await tx('readwrite',s=>s.delete(f.id));pintar()}};t.append(d);
       const ed=el('button','editar');ed.innerHTML='<svg class="ic" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4"/></svg><span>Editar</span>';ed.ariaLabel='editar';ed.onclick=()=>editar(f);t.append(ed);
       const c=el('button','compartir');c.innerHTML='<svg class="ic" viewBox="0 0 24 24"><path d="M12 15V4m-4 4 4-4 4 4M8 11H6v9h12v-9h-2"/></svg><span>Subir</span>';c.ariaLabel='subir a la comunidad';c.onclick=()=>subir(f);t.append(c)}
@@ -143,13 +144,21 @@ $('#perfilForm').onsubmit=e=>{
 };
 $('#miPerfil').onclick=()=>pedirPerfil(true);
 
+let resolverDesc=null,descOk=null;
+function pedirDescripcion(f,p){
+  $('#subirNombre').textContent='"'+f.nombre+'" se subirá como @'+p.nombre+' y se publicará cuando sea aprobado.';
+  $('#subirForm').elements.desc.value='';$('#subirD').showModal();
+  return new Promise(ok=>resolverDesc=ok);
+}
+$('#subirD').addEventListener('close',()=>{const r=resolverDesc,d=descOk;resolverDesc=null;descOk=null;r?.(d)});
+$('#subirForm').onsubmit=e=>{e.preventDefault();descOk=e.target.elements.desc.value.trim().slice(0,140);$('#subirD').close()};
 async function subir(f){
   const N=window.nube;
   if(!N?.listo)return alert('La comunidad aún no está configurada.');
   const p=await pedirPerfil();if(!p)return;
-  if(!confirm('¿Subir "'+f.nombre+'" a la comunidad como @'+p.nombre+'?\nSe publicará cuando sea aprobado.'))return;
+  const d=await pedirDescripcion(f,p);if(d===null)return;
   document.body.style.cursor='progress';
-  try{await N.subir(f,p);alert('¡Listo! Tu filtro quedó en revisión y aparecerá en Comunidad cuando sea aprobado.')}
+  try{await N.subir(f,p,d);alert('¡Listo! Tu filtro quedó en revisión y aparecerá en Comunidad cuando sea aprobado.')}
   catch(e){alert('No pude subirlo ('+(e.code||e.message||'error')+'). Revisa tu conexión e inténtalo de nuevo.')}
   document.body.style.cursor='';
 }
@@ -326,11 +335,21 @@ function bajar(file){ // descarga directa (funciona en Android y escritorio)
   const l=el('a'),u=URL.createObjectURL(file);l.href=u;l.download=file.name;l.style.display='none';document.body.append(l);l.click();
   setTimeout(()=>{l.remove();URL.revokeObjectURL(u)},4000);
 }
-$('#guardar').onclick=()=>{
-  if(!archivo)return;
-  bajar(archivo);
-  const m=$('#aviso-desc');m.hidden=false;
-  m.textContent='✓ Foto descargada. Búscala en tu galería o en Descargas. También puedes compartirla aquí abajo.';
+const esIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(esIOS)$('#guardar').lastChild.textContent='Guardar en Fotos';
+$('#guardar').onclick=async()=>{
+  if(!archivo)return;const m=$('#aviso-desc');m.hidden=false;
+  if(esIOS){ // en iPhone la única vía a la galería es el menú de compartir → "Guardar imagen"
+    if(navigator.canShare?.({files:[archivo]})){
+      m.textContent='En el menú que aparece, elige “Guardar imagen” para que quede en Fotos.';
+      try{await navigator.share({files:[archivo]});m.textContent='✓ Si elegiste “Guardar imagen”, la foto ya está en tu galería.'}
+      catch(e){if(e.name==='AbortError')m.hidden=true}
+      return;
+    }
+    m.textContent='Mantén presionada la foto de arriba y elige “Guardar en Fotos”.';return;
+  }
+  bajar(archivo); // Android y computador: descarga directa
+  m.textContent='✓ Foto descargada. Búscala en tu galería (álbum Descargas) o en la carpeta Descargas.';
 };
 $('#compartirFoto').onclick=async()=>{
   if(!archivo)return;
