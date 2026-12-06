@@ -77,7 +77,9 @@ const elegidas={poses:[],fondoimg:[],decos:[]};
 function miniaturas(k){
   const caja=$(`.minis[data-de="${k}"]`);caja.querySelectorAll('img').forEach(i=>{if(i.src.startsWith('blob:'))URL.revokeObjectURL(i.src)});caja.replaceChildren();
   elegidas[k].forEach((a,i)=>{const m=el('div','mini'),im=el('img'),b=el('button','','Borrar');im.src=typeof a==='string'?a:URL.createObjectURL(a);im.alt=a.name||'imagen';b.type='button';
-    b.onclick=()=>{elegidas[k].splice(i,1);miniaturas(k)};m.append(im,b);caja.append(m)});
+    b.onclick=()=>{elegidas[k].splice(i,1);miniaturas(k)};m.append(im);
+    if(k!=='fondoimg'){const q=el('button','','Quitar fondo');q.type='button';q.onclick=()=>abrirEditor(k,i);m.append(q)}
+    m.append(b);caja.append(m)});
 }
 for(const k in elegidas)$('#form').elements[k].onchange=e=>{
   const nuevas=[...e.target.files];e.target.value='';
@@ -101,6 +103,60 @@ $('#form').onsubmit=async e=>{
   }catch(err){alert('No pude guardar el filtro. Prueba con imágenes JPG o PNG más livianas.')}
   btn.disabled=false;
 };
+
+/* ---------- editor: quitar fondo dentro de la app ---------- */
+let edK=null,edI=null,edG=null,edHist=[],herr='varita',ult=null;
+const lienzo=$('#lienzo');
+async function abrirEditor(k,i){
+  const a=elegidas[k][i];
+  try{
+    const im=await cargar(typeof a==='string'?a:await leer(a,false));
+    lienzo.width=im.width;lienzo.height=im.height;
+    edG=lienzo.getContext('2d',{willReadFrequently:true});edG.clearRect(0,0,im.width,im.height);edG.drawImage(im,0,0);
+    edK=k;edI=i;edHist=[];elegirHerr('varita');$('#editor').showModal();
+  }catch{alert('No pude abrir esa imagen para editarla.')}
+}
+function elegirHerr(h){
+  herr=h;$$('#herr button').forEach(b=>b.classList.toggle('on',b.dataset.h===h));
+  $('#tol').parentElement.hidden=$('#conex').parentElement.hidden=h!=='varita';$('#tamano').hidden=h!=='borrador';
+  $('#ayudaEd').textContent=h==='varita'?'Toca el color del fondo para quitarlo. Si quedan restos, sube la tolerancia y vuelve a tocar.':'Pasa el dedo por encima para borrar lo que sobre. Sirve para limpiar detalles.';
+}
+$$('#herr button').forEach(b=>b.onclick=()=>elegirHerr(b.dataset.h));
+function guardarHist(){edHist.push(edG.getImageData(0,0,lienzo.width,lienzo.height));if(edHist.length>8)edHist.shift()}
+const ptEd=e=>{const r=lienzo.getBoundingClientRect();return{x:Math.min(lienzo.width-1,Math.max(0,Math.floor((e.clientX-r.left)*lienzo.width/r.width))),y:Math.min(lienzo.height-1,Math.max(0,Math.floor((e.clientY-r.top)*lienzo.height/r.height)))}};
+function varita(x,y){
+  const W=lienzo.width,H=lienzo.height,d=edG.getImageData(0,0,W,H),p=d.data,o=(y*W+x)*4;
+  if(p[o+3]<10)return;
+  const R=p[o],G=p[o+1],B=p[o+2],umbral=+$('#tol').value*3;
+  const dif=n=>{const j=n*4;return Math.abs(p[j]-R)+Math.abs(p[j+1]-G)+Math.abs(p[j+2]-B)};
+  const cerca=n=>p[n*4+3]<10||dif(n)<=umbral;
+  const quitar=new Uint8Array(W*H);
+  if($('#conex').checked){ // solo el fondo que toca el punto elegido
+    const pila=[y*W+x];quitar[y*W+x]=1;
+    while(pila.length){const n=pila.pop(),px=n%W;
+      for(const m of[px>0?n-1:-1,px<W-1?n+1:-1,n>=W?n-W:-1,n<W*(H-1)?n+W:-1])if(m>=0&&!quitar[m]&&cerca(m)){quitar[m]=1;pila.push(m)}}
+  }else for(let n=0;n<W*H;n++)if(cerca(n))quitar[n]=1; // ese color en toda la imagen
+  const extra=[]; // borra también el borde claro pegado (halo)
+  for(let n=0;n<W*H;n++)if(!quitar[n]){const px=n%W;
+    if(((px>0&&quitar[n-1])||(px<W-1&&quitar[n+1])||(n>=W&&quitar[n-W])||(n<W*(H-1)&&quitar[n+W]))&&dif(n)<=umbral*1.8)extra.push(n)}
+  extra.forEach(n=>quitar[n]=1);
+  for(let n=0;n<W*H;n++)if(quitar[n])p[n*4+3]=0;
+  edG.putImageData(d,0,0);
+}
+function trazoBorrar(a,b){
+  const r=(+$('#tam').value/100)*Math.max(lienzo.width,lienzo.height)/2;
+  edG.save();edG.globalCompositeOperation='destination-out';edG.lineCap=edG.lineJoin='round';edG.lineWidth=2*r;edG.strokeStyle='#000';
+  edG.beginPath();edG.moveTo(a.x,a.y);edG.lineTo(b.x+.01,b.y);edG.stroke();edG.restore();
+}
+lienzo.onpointerdown=e=>{
+  if(!edG)return;e.preventDefault();lienzo.setPointerCapture(e.pointerId);const p=ptEd(e);guardarHist();
+  if(herr==='varita')varita(p.x,p.y);else{ult=p;trazoBorrar(p,p)}
+};
+lienzo.onpointermove=e=>{if(herr!=='borrador'||!ult)return;const p=ptEd(e);trazoBorrar(ult,p);ult=p};
+lienzo.onpointerup=lienzo.onpointercancel=()=>{ult=null};
+$('#deshacer').onclick=()=>{const d=edHist.pop();if(d)edG.putImageData(d,0,0)};
+$('#listoEd').onclick=()=>{elegidas[edK][edI]=lienzo.toDataURL('image/png');miniaturas(edK);edG=null;$('#editor').close()};
+$('#editor').addEventListener('close',()=>{edG=null});
 
 /* ---------- comunidad: perfil, subir y abrir filtros de otros ---------- */
 const SVG_BORRAR='<svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
@@ -222,7 +278,7 @@ function sticker(tipo){
 const video=el('video');video.muted=true;video.playsInline=true;video.setAttribute('playsinline','');
 video.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';document.body.append(video);
 const vista=$('#vista'),ctx=vista.getContext('2d');
-let filtro,poses=[],ip=0,capas=[],tomas=[],total=4,espera=0,lado='user',flujo,anim,sesion=0,pedido=0,ocupado=false;
+let filtro,poses=[],ip=0,capas=[],tomas=[],total=4,espera=0,lado='user',flujo,anim,sesion=0,pedido=0,ocupado=false,sel=null;
 
 async function abrir(f){
   const s=++sesion;
@@ -230,14 +286,14 @@ async function abrir(f){
   if(s!==sesion)return;
   filtro=f;ip=0;tomas=[];ocupado=false;
   const p=poses[0],h=620,w=h*p.width/p.height;
-  capas=[{img:p,personaje:true,x:960-Math.min(w,460)/2,y:720-Math.min(w,460)*p.height/p.width/2,w:Math.min(w,460)}];
+  capas=[{img:p,personaje:true,x:960-Math.min(w,460)/2,y:720-Math.min(w,460)*p.height/p.width/2,w:Math.min(w,460)}];sel=capas[0];
   document.documentElement.style.setProperty('--tema',f.color);
   $('#nombre').textContent='~/'+f.nombre;
   const fila=$('#decos');fila.replaceChildren();
   for(const d of f.decos||[]){
     let img;try{img=/^(corazon|estrella|mono|ventana)$/.test(d)?sticker(d):await cargar(d)}catch{continue}
     const b=el('button'),m=el('canvas'),k=80/Math.max(img.width,img.height);m.width=img.width*k;m.height=img.height*k;m.getContext('2d').drawImage(img,0,0,m.width,m.height);b.append(m);
-    b.onclick=()=>capas.push({img,x:180+Math.random()*200,y:150+Math.random()*100,w:d==='ventana'?300:170});fila.append(b);
+    b.onclick=()=>{capas.push({img,x:180+Math.random()*200,y:150+Math.random()*100,w:d==='ventana'?300:170});sel=capas[capas.length-1]};fila.append(b);
   }
   const x=el('button');x.innerHTML='<svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';x.title=x.ariaLabel='quitar stickers';x.onclick=()=>capas=capas.filter(c=>c.personaje);fila.append(x);
   $('#inicio').hidden=true;$('#camara').hidden=false;scrollTo(0,0);estado();dibujar();encender();
@@ -251,13 +307,14 @@ async function encender(){
     flujo=s;video.srcObject=s;await video.play();$('#aviso').textContent='';$('#disparo').disabled=false;
   }catch{if(n===pedido)$('#aviso').textContent='No pude usar la cámara. Revisa el permiso en tu navegador y vuelve a abrir el filtro.'}
 }
-function escena(){
+function escena(marco){
   ctx.fillStyle='#1b1d22';ctx.fillRect(0,0,960,720);
   const W=video.videoWidth,H=video.videoHeight;
   if(W){const k=Math.max(960/W,720/H);ctx.save();if(lado==='user'){ctx.translate(960,0);ctx.scale(-1,1)}ctx.drawImage(video,(960-W*k)/2,(720-H*k)/2,W*k,H*k);ctx.restore()}
-  for(const c of capas){const h=c.w*c.img.height/c.img.width;ctx.drawImage(c.img,c.x-c.w/2,c.y-h/2,c.w,h)}
+  for(const c of capas){const h=c.w*c.img.height/c.img.width;ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.r||0);ctx.drawImage(c.img,-c.w/2,-h/2,c.w,h);
+    if(marco&&c===sel&&capas.length>1){ctx.setLineDash([10,8]);ctx.lineWidth=3;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.strokeRect(-c.w/2,-h/2,c.w,h)}ctx.restore()}
 }
-function dibujar(){cancelAnimationFrame(anim);(function r(){escena();anim=requestAnimationFrame(r)})()}
+function dibujar(){cancelAnimationFrame(anim);(function r(){escena(true);anim=requestAnimationFrame(r)})()}
 function salir(){sesion++;apagar();cancelAnimationFrame(anim);$('#cuenta').textContent='';$('#camara').hidden=true;$('#inicio').hidden=false}
 $('#salir').onclick=salir;
 $('#girar').onclick=()=>{if(ocupado)return;lado=lado==='user'?'environment':'user';encender()};
@@ -268,14 +325,15 @@ $('#pose').onclick=()=>ponerPose(ip+1);
 const dedos=new Map();let activa=null;
 const punto=e=>{const r=vista.getBoundingClientRect();return{x:(e.clientX-r.left)*960/r.width,y:(e.clientY-r.top)*720/r.height}};
 vista.onpointerdown=e=>{const p=punto(e);vista.setPointerCapture(e.pointerId);
-  if(!dedos.size)activa=[...capas].reverse().find(c=>Math.abs(p.x-c.x)<c.w/2&&Math.abs(p.y-c.y)<c.w*c.img.height/c.img.width/2)||null;
+  if(!dedos.size){activa=[...capas].reverse().find(c=>{const dx=p.x-c.x,dy=p.y-c.y,k=Math.cos(c.r||0),s=Math.sin(c.r||0),lx=dx*k+dy*s,ly=-dx*s+dy*k;return Math.abs(lx)<c.w/2&&Math.abs(ly)<c.w*c.img.height/c.img.width/2})||null;if(activa)sel=activa}
   dedos.set(e.pointerId,p)};
 vista.onpointermove=e=>{if(!dedos.has(e.pointerId)||!activa)return;const antes=dedos.get(e.pointerId),p=punto(e);
   if(dedos.size===1){activa.x+=p.x-antes.x;activa.y+=p.y-antes.y}
-  else{const o=[...dedos].find(([id])=>id!==e.pointerId)[1],a=Math.hypot(antes.x-o.x,antes.y-o.y),b=Math.hypot(p.x-o.x,p.y-o.y);if(a>10)activa.w=Math.min(1400,Math.max(60,activa.w*b/a))}
+  else{const o=[...dedos].find(([id])=>id!==e.pointerId)[1],a=Math.hypot(antes.x-o.x,antes.y-o.y),b=Math.hypot(p.x-o.x,p.y-o.y);if(a>10){activa.w=Math.min(1400,Math.max(60,activa.w*b/a));let g=Math.atan2(p.y-o.y,p.x-o.x)-Math.atan2(antes.y-o.y,antes.x-o.x);if(g>Math.PI)g-=2*Math.PI;if(g<-Math.PI)g+=2*Math.PI;activa.r=(activa.r||0)+g}}
   dedos.set(e.pointerId,p)};
 vista.onpointerup=vista.onpointercancel=e=>dedos.delete(e.pointerId);
-vista.onwheel=e=>{e.preventDefault();const c=capas[capas.length-1];if(c)c.w=Math.min(1400,Math.max(60,c.w*(e.deltaY<0?1.06:.94)))};
+vista.onwheel=e=>{e.preventDefault();const c=capas.includes(sel)?sel:capas[capas.length-1];if(!c)return;if(e.shiftKey)c.r=(c.r||0)+(e.deltaY<0?-.1:.1);else c.w=Math.min(1400,Math.max(60,c.w*(e.deltaY<0?1.06:.94)))};
+$$('#giro button').forEach(b=>b.onclick=()=>{const c=capas.includes(sel)?sel:capas.find(c=>c.personaje);if(!c)return;c.r=b.dataset.g==='0'?0:(c.r||0)+(+b.dataset.g)*Math.PI/180});
 
 /* sonido: usa sonido.mp3 si lo subes; si no, hace un "clic" generado */
 let audio,propio;

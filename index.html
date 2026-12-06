@@ -60,6 +60,21 @@
   </form>
 </dialog>
 
+<dialog id="editor">
+  <div class="ventana vidrio">
+    <div class="titulo"><span>~/quitar-fondo</span><button type="button" data-cerrar aria-label="cerrar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="cuerpo">
+      <div class="grupo vidrio" id="herr"><button type="button" data-h="varita" class="on">Varita</button><button type="button" data-h="borrador">Borrador</button></div>
+      <canvas id="lienzo"></canvas>
+      <p class="pista" id="ayudaEd"></p>
+      <label>Tolerancia<input id="tol" type="range" min="5" max="80" value="30"></label>
+      <label class="check"><input id="conex" type="checkbox" checked> Solo el fondo conectado al punto que toco</label>
+      <label id="tamano" hidden>Tamaño del borrador<input id="tam" type="range" min="2" max="30" value="8"></label>
+      <div class="dobles"><button type="button" class="boton suave" id="deshacer">Deshacer</button><button type="button" class="boton" id="listoEd">Listo</button></div>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="subirD">
   <form class="ventana vidrio" id="subirForm">
     <div class="titulo"><span>~/subir-filtro</span><button type="button" data-cerrar aria-label="cerrar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
@@ -99,7 +114,8 @@
     <div class="titulo"><span id="nombre"></span><button id="salir" aria-label="cerrar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <div class="visor"><canvas id="vista" width="960" height="720"></canvas><div id="cuenta"></div><div id="flash"></div><p id="aviso"></p></div>
   </div>
-  <p class="ayuda">Arrastra al personaje y los stickers · pellizca para agrandar</p>
+  <p class="ayuda">Arrastra al personaje y los stickers · pellizca para agrandar · gira con dos dedos</p>
+  <div class="grupo vidrio" id="giro"><button data-g="-15" aria-label="girar a la izquierda">↺ Girar</button><button data-g="0">Enderezar</button><button data-g="15" aria-label="girar a la derecha">Girar ↻</button></div>
   <div class="grupo vidrio" id="tiempos"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></span><button data-t="0" class="on">Ya</button><button data-t="1">1s</button><button data-t="5">5s</button></div>
   <div class="grupo vidrio" id="modos"><button data-n="4" class="on">Tira de 4</button><button data-n="1">1 foto</button></div>
   <div class="fila" id="decos"></div>
@@ -115,6 +131,7 @@
   <div class="ventana vidrio">
     <div class="titulo"><span>~/mi-fotito.png</span><button data-cerrar aria-label="cerrar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <div class="cuerpo"><img id="final" alt="tu foto">
+      <p class="pista">Mantén presionada la foto y elige <b>Descargar imagen</b> (Android) o <b>Guardar en Fotos</b> (iPhone).</p>
       <button class="boton ancho" id="guardar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Descargar foto</button>
       <p id="aviso-desc" class="aviso-desc" hidden></p>
       <button class="boton suave ancho" id="compartirFoto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m-4 4 4-4 4 4M8 11H6v9h12v-9h-2"/></svg>Compartir…</button>
