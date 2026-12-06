@@ -1,0 +1,11 @@
+[
+  {
+    "id": "yidhari",
+    "nombre": "Yidhari",
+    "buscar": "yidhari イドリー",
+    "color": "#9fb7c4",
+    "fondo": "cuadros",
+    "poses": ["yidhari-1.png"],
+    "decos": ["ventana", "corazon", "estrella"]
+  }
+]
