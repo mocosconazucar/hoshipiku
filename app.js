@@ -13,12 +13,13 @@ async function pintar(){
   const todos=tab==='mios'?mios:publicos;
   const ver=todos.filter(f=>(f.nombre+' '+(f.buscar||'')).toLowerCase().includes(q));
   const L=$('#lista');L.replaceChildren();
-  $('#nuevo').hidden=tab!=='mios';
+  $('#nuevo').hidden=$('#importar').hidden=tab!=='mios';
   ver.forEach((f,i)=>{
     const t=el('div','tarjeta vidrio');t.style.setProperty('--c',f.color);t.style.animationDelay=i*.08+'s';
     const b=el('button','abrir'),x=el('span','txt'),a=el('span','arte'),im=el('img');
     x.append(el('strong','',f.nombre),el('small','','abrir cámara →'));im.src=f.poses[0];im.alt='';a.append(im);b.append(x,a);b.onclick=()=>abrir(f);t.append(b);
-    if(tab==='mios'){const d=el('button','borrar');d.innerHTML='<svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';d.ariaLabel='borrar';d.onclick=async()=>{if(confirm('¿Borrar '+f.nombre+'?')){await tx('readwrite',s=>s.delete(f.id));pintar()}};t.append(d)}
+    if(tab==='mios'){const d=el('button','borrar');d.innerHTML='<svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';d.ariaLabel='borrar';d.onclick=async()=>{if(confirm('¿Borrar '+f.nombre+'?')){await tx('readwrite',s=>s.delete(f.id));pintar()}};t.append(d);
+      const c=el('button','compartir');c.innerHTML='<svg class="ic" viewBox="0 0 24 24"><path d="M12 15V4m-4 4 4-4 4 4M8 11H6v9h12v-9h-2"/></svg>';c.ariaLabel='compartir';c.onclick=()=>compartir(f);t.append(c)}
     L.append(t);
   });
   if(!ver.length)L.append(el('p','vacio vidrio ventana',q?'No encontré ese nombre':'Aún no hay filtros. ¡Crea el primero!'));
@@ -64,7 +65,7 @@ $('#form').onsubmit=async e=>{
   if(!elegidas.poses.length)return alert('Elige al menos una imagen del personaje');
   btn.disabled=true;
   try{
-    const f={id:'m'+Date.now(),nombre:F.nombre.value.trim()||'Sin nombre',color:F.color.value,fondo:F.fondo.value,poses:[],decos:['corazon','estrella','mono','ventana']};
+    const f={id:'m'+Date.now(),nombre:F.nombre.value.trim()||'Sin nombre',color:F.color.value,frase:F.frase.value.trim(),fondo:F.fondo.value,poses:[],decos:['corazon','estrella','mono','ventana']};
     for(const a of elegidas.poses)f.poses.push(await leer(a,F.quitar.checked));
     if(elegidas.fondoimg[0])f.fondo=await leer(elegidas.fondoimg[0]);
     for(const a of elegidas.decos)f.decos.unshift(await leer(a,F.quitar.checked));
@@ -72,6 +73,27 @@ $('#form').onsubmit=async e=>{
     e.target.reset();for(const k in elegidas){elegidas[k]=[];miniaturas(k)}$('#crear').close();pintar();
   }catch(err){alert('No pude guardar el filtro. Prueba con imágenes JPG o PNG más livianas.')}
   btn.disabled=false;
+};
+
+/* ---------- compartir e importar filtros (como archivo, sin servidor) ---------- */
+async function compartir(f){
+  const {id,...datos}=f,nombre=(f.nombre.replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'filtro')+'.hoshi.txt';
+  const a=new File([JSON.stringify({app:'hoshipiku',filtro:datos})],nombre,{type:'text/plain'});
+  if(navigator.canShare?.({files:[a]})){try{return await navigator.share({files:[a]})}catch(e){if(e.name==='AbortError')return}}
+  const l=el('a');l.href=URL.createObjectURL(a);l.download=nombre;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000);
+}
+$('#archivoFiltro').onchange=async e=>{
+  const a=e.target.files[0];e.target.value='';if(!a)return;
+  try{
+    if(a.size>25e6)throw 0;
+    const j=JSON.parse(await a.text()),f=j.filtro,img=s=>typeof s==='string'&&s.startsWith('data:image/');
+    if(j.app!=='hoshipiku'||!Array.isArray(f.poses)||!f.poses.length||f.poses.length>4||!f.poses.every(img))throw 0;
+    const limpio={id:'m'+Date.now(),nombre:String(f.nombre||'Sin nombre').slice(0,30),frase:String(f.frase||'').slice(0,12),color:/^#[0-9a-f]{6}$/i.test(f.color)?f.color:'#9fb7c4',
+      fondo:img(f.fondo)||['cuadros','lunares','corazones','liso'].includes(f.fondo)?f.fondo:'cuadros',poses:f.poses,
+      decos:(Array.isArray(f.decos)?f.decos:[]).filter(d=>img(d)||['corazon','estrella','mono','ventana'].includes(d)).slice(0,20)};
+    await Promise.all(limpio.poses.map(cargar));
+    await tx('readwrite',s=>s.put(limpio));$('#buscar').value='';pintar();alert('Filtro "'+limpio.nombre+'" importado');
+  }catch{alert('Ese archivo no es un filtro de ほしピク válido.')}
 };
 
 /* ---------- stickers propios dibujados con código ---------- */
@@ -196,7 +218,7 @@ async function armar(){
   await fondo(g,c.width,c.height);
   tomas.forEach((t,i)=>{const y=36+i*453;g.fillStyle='#fff';g.beginPath();g.roundRect?g.roundRect(30,y,580,435,22):g.rect(30,y,580,435);g.fill();g.drawImage(t,40,y+10,560,415)});
   const y=c.height-92;g.fillStyle='rgba(255,255,255,.88)';g.fillRect(90,y,460,66);g.fillStyle='#1b1d22';g.textAlign='center';
-  g.font="28px 'JetBrains Mono',monospace";g.fillText(filtro.nombre+'  /  ほしピク',320,y+43,440);
+  g.font="28px 'JetBrains Mono',monospace";g.fillText(filtro.nombre+'  /  '+(filtro.frase||'ほしピク'),320,y+43,440);
   const blob=await new Promise(r=>c.toBlob(r,'image/png'));
   archivo=new File([blob],'hoshipiku-'+Date.now()+'.png',{type:'image/png'});
   URL.revokeObjectURL($('#final').src);$('#final').src=URL.createObjectURL(blob);$('#resultado').showModal();

@@ -36,6 +36,8 @@ input::placeholder{color:#ffffffa0}
 .tarjeta strong{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tarjeta small{font:11px 'JetBrains Mono',monospace;color:var(--hielo);white-space:nowrap}
 .tarjeta .borrar{position:absolute;z-index:2;right:10px;top:10px;background:rgba(24,26,32,.65);border-radius:50%;width:36px;height:36px;display:grid;place-items:center}
+.tarjeta .compartir{position:absolute;z-index:2;right:54px;top:10px;background:rgba(24,26,32,.65);border-radius:50%;width:36px;height:36px;display:grid;place-items:center}
+#importar{position:relative;flex-direction:row;cursor:pointer;font-size:15px}#importar input{position:absolute;width:1px;height:1px;opacity:0}
 .vacio{text-align:center;padding:24px;border-radius:22px}
 .boton{display:flex;justify-content:center;align-items:center;gap:8px;background:rgba(255,255,255,.88);color:#1b1d22;font-weight:600;padding:13px 18px;border-radius:99px}
 .boton.suave{background:rgba(255,255,255,.1);color:var(--txt);border:1px solid var(--linea)}.ancho{width:100%}
