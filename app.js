@@ -45,17 +45,31 @@ async function leer(file,quitar){
   }finally{URL.revokeObjectURL(u)}
 }
 $('#nuevo').onclick=()=>$('#crear').showModal();
+
+/* imágenes elegidas, con miniatura y botón para quitar */
+const elegidas={poses:[],fondoimg:[],decos:[]};
+function miniaturas(k){
+  const caja=$(`.minis[data-de="${k}"]`);caja.querySelectorAll('img').forEach(i=>URL.revokeObjectURL(i.src));caja.replaceChildren();
+  elegidas[k].forEach((a,i)=>{const m=el('div','mini'),im=el('img'),b=el('button','','Borrar');im.src=URL.createObjectURL(a);im.alt=a.name;b.type='button';
+    b.onclick=()=>{elegidas[k].splice(i,1);miniaturas(k)};m.append(im,b);caja.append(m)});
+}
+for(const k in elegidas)$('#form').elements[k].onchange=e=>{
+  const nuevas=[...e.target.files];e.target.value='';
+  if(k==='fondoimg'){if(nuevas.length)elegidas[k]=nuevas.slice(0,1)}else elegidas[k].push(...nuevas);
+  if(k==='poses'&&elegidas[k].length>4){elegidas[k].length=4;alert('Máximo 4 poses')}
+  miniaturas(k);
+};
 $('#form').onsubmit=async e=>{
   e.preventDefault();const F=e.target.elements,btn=$('#guardarFiltro');
-  if(F.poses.files.length>4)return alert('Máximo 4 poses');
+  if(!elegidas.poses.length)return alert('Elige al menos una imagen del personaje');
   btn.disabled=true;
   try{
     const f={id:'m'+Date.now(),nombre:F.nombre.value.trim()||'Sin nombre',color:F.color.value,fondo:F.fondo.value,poses:[],decos:['corazon','estrella','mono','ventana']};
-    for(const a of F.poses.files)f.poses.push(await leer(a,F.quitar.checked));
-    if(F.fondoimg.files[0])f.fondo=await leer(F.fondoimg.files[0]);
-    for(const a of F.decos.files)f.decos.unshift(await leer(a,F.quitar.checked));
+    for(const a of elegidas.poses)f.poses.push(await leer(a,F.quitar.checked));
+    if(elegidas.fondoimg[0])f.fondo=await leer(elegidas.fondoimg[0]);
+    for(const a of elegidas.decos)f.decos.unshift(await leer(a,F.quitar.checked));
     await tx('readwrite',s=>s.put(f));
-    e.target.reset();$('#crear').close();pintar();
+    e.target.reset();for(const k in elegidas){elegidas[k]=[];miniaturas(k)}$('#crear').close();pintar();
   }catch(err){alert('No pude guardar el filtro. Prueba con imágenes JPG o PNG más livianas.')}
   btn.disabled=false;
 };

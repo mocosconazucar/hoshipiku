@@ -42,11 +42,11 @@
     <div class="titulo"><span>~/nuevo-filtro</span><button type="button" data-cerrar aria-label="cerrar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <div class="cuerpo">
       <label>Nombre del personaje<input name="nombre" required maxlength="30" placeholder="Yidhari"></label>
-      <label>Poses del personaje (1 a 4, mejor PNG sin fondo)<input name="poses" type="file" accept="image/*" multiple required></label>
+      <div class="campo"><label>Poses del personaje (1 a 4, mejor PNG sin fondo)<span class="elegir">Elegir imágenes</span><input class="oculto" name="poses" type="file" accept="image/*" multiple></label><div class="minis" data-de="poses"></div></div>
       <label class="check"><input name="quitar" type="checkbox"> Quitar fondo blanco</label>
       <label>Fondo de la tira<select name="fondo"><option value="cuadros">Cuadritos</option><option value="lunares">Lunares</option><option value="corazones">Corazones</option><option value="liso">Color liso</option></select></label>
-      <label>…o sube tu propio fondo<input name="fondoimg" type="file" accept="image/*"></label>
-      <label>Tus decoraciones (opcional)<input name="decos" type="file" accept="image/*" multiple></label>
+      <div class="campo"><label>…o sube tu propio fondo<span class="elegir">Elegir fondo</span><input class="oculto" name="fondoimg" type="file" accept="image/*"></label><div class="minis" data-de="fondoimg"></div></div>
+      <div class="campo"><label>Tus decoraciones (opcional)<span class="elegir">Elegir decoraciones</span><input class="oculto" name="decos" type="file" accept="image/*" multiple></label><div class="minis" data-de="decos"></div></div>
       <label>Color del tema<input name="color" type="color" value="#9fb7c4"></label>
       <button class="boton ancho" id="guardarFiltro">Guardar filtro</button>
     </div>

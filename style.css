@@ -66,6 +66,12 @@ option{color:#1b1d22}input[type=color]{height:46px}.check{flex-direction:row}
 #disparo{width:86px;height:86px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:2px solid #ffffffd0;box-shadow:inset 0 0 22px #ffffff59,0 0 28px #ffffff40;transition:transform .15s}
 #disparo::after{content:"";width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.88)}
 #disparo:active{transform:scale(.9)}#disparo:disabled{opacity:.45}
+ .campo{display:flex;flex-direction:column;gap:8px}.campo label{position:relative}
+.cuerpo input.oculto{position:absolute;bottom:0;left:0;width:1px;height:1px;padding:0;opacity:0}
+.elegir{display:block;text-align:center;padding:11px;border-radius:14px;border:1px dashed #fff8;background:rgba(255,255,255,.09);cursor:pointer}
+.minis{display:flex;flex-wrap:wrap;gap:8px}.minis:empty{display:none}
+.mini{display:flex;flex-direction:column;gap:5px;width:78px}.mini img{width:78px;height:78px;object-fit:contain;border-radius:14px;background:#ffffff1f;border:1px solid var(--linea)}
+.mini button{font-size:12px;font-weight:600;padding:5px;border-radius:99px;background:rgba(255,255,255,.88);color:#1b1d22}
 #final{max-height:56dvh;max-width:100%;margin:auto;border-radius:10px}
 #carga{position:fixed;inset:0;z-index:20;overflow:hidden;background:#101115;display:grid;place-items:center;transition:opacity .6s,visibility .6s}
 #carga.fuera{opacity:0;visibility:hidden}
