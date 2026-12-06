@@ -6,25 +6,38 @@ const db=new Promise((ok,no)=>{const r=indexedDB.open('hoshipiku',1);r.onupgrade
 async function tx(modo,fn){const d=await db;return new Promise((ok,no)=>{const t=d.transaction('f',modo),r=fn(t.objectStore('f'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})}
 
 /* ---------- inicio ---------- */
-let publicos=[], tab='publicos';
+let publicos=[], comunidad=[], tab='publicos', cargandoCom=false;
 async function pintar(){
-  let mios=[];try{mios=await tx('readonly',s=>s.getAll())}catch{}
+  let mios=[],fallo=false;try{mios=await tx('readonly',s=>s.getAll())}catch{fallo=true}
   const q=$('#buscar').value.trim().toLowerCase();
-  const todos=tab==='mios'?mios:publicos;
+  const todos=tab==='mios'?mios:tab==='comunidad'?comunidad:publicos;
   const ver=todos.filter(f=>(f.nombre+' '+(f.buscar||'')).toLowerCase().includes(q));
   const L=$('#lista');L.replaceChildren();
-  $('#nuevo').hidden=$('#importar').hidden=tab!=='mios';
+  $('#nuevo').hidden=tab!=='mios';$('#comu').hidden=tab!=='comunidad';if(tab==='comunidad')barraComu();
   ver.forEach((f,i)=>{
     const t=el('div','tarjeta vidrio');t.style.setProperty('--c',f.color);t.style.animationDelay=i*.08+'s';
     const b=el('button','abrir'),x=el('span','txt'),a=el('span','arte'),im=el('img');
-    x.append(el('strong','',f.nombre),el('small','','abrir cámara →'));im.src=f.poses[0];im.alt='';a.append(im);b.append(x,a);b.onclick=()=>abrir(f);t.append(b);
+    x.append(el('strong','',f.nombre),el('small','',tab==='comunidad'?(f.estado==='pendiente'?'⏳ pendiente · ':'')+'por '+(f.autor?.nombre||'?'):'abrir cámara →'));im.src=tab==='comunidad'?f.thumb:f.poses[0];im.alt='';a.append(im);b.append(x,a);b.onclick=()=>tab==='comunidad'?abrirNube(f):abrir(f);t.append(b);
     if(tab==='mios'){const d=el('button','borrar');d.innerHTML='<svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';d.ariaLabel='borrar';d.onclick=async()=>{if(confirm('¿Borrar '+f.nombre+'?')){await tx('readwrite',s=>s.delete(f.id));pintar()}};t.append(d);
-      const c=el('button','compartir');c.innerHTML='<svg class="ic" viewBox="0 0 24 24"><path d="M12 15V4m-4 4 4-4 4 4M8 11H6v9h12v-9h-2"/></svg>';c.ariaLabel='compartir';c.onclick=()=>compartir(f);t.append(c)}
+      const ed=el('button','editar');ed.innerHTML='<svg class="ic" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4"/></svg><span>Editar</span>';ed.ariaLabel='editar';ed.onclick=()=>editar(f);t.append(ed);
+      const c=el('button','compartir');c.innerHTML='<svg class="ic" viewBox="0 0 24 24"><path d="M12 15V4m-4 4 4-4 4 4M8 11H6v9h12v-9h-2"/></svg><span>Subir</span>';c.ariaLabel='subir a la comunidad';c.onclick=()=>subir(f);t.append(c)}
+    if(tab==='comunidad'){
+      if(f.autor?.foto){const av=el('img','autor');av.src=f.autor.foto;av.alt='';t.append(av)}
+      if(window.nube?.esAdmin){
+        const d=el('button','borrar');d.innerHTML=SVG_BORRAR;d.ariaLabel='borrar';d.onclick=async()=>{if(confirm('¿Borrar '+f.nombre+' de la comunidad?')){try{await window.nube.borrar(f.id);cargarComunidad()}catch{alert('No pude borrarlo')}}};t.append(d);
+        if(f.estado==='pendiente'){const ap=el('button','compartir');ap.textContent='Aprobar';ap.onclick=async()=>{try{await window.nube.aprobar(f.id);cargarComunidad()}catch{alert('No pude aprobarlo')}};t.append(ap)}
+      }
+    }
     L.append(t);
   });
-  if(!ver.length)L.append(el('p','vacio vidrio ventana',q?'No encontré ese nombre':'Aún no hay filtros. ¡Crea el primero!'));
+  if(!ver.length)L.append(el('p','vacio vidrio ventana',textoVacio(q,fallo)));
 }
-$$('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));pintar()});
+$$('.tabs button').forEach(b=>b.onclick=async()=>{
+  const nuevo=b.dataset.tab;
+  if(nuevo==='comunidad'&&!perfil&&!await pedirPerfil())return;
+  tab=nuevo;$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  if(tab==='comunidad')cargarComunidad();else pintar();
+});
 $('#buscar').oninput=pintar;
 $$('[data-cerrar]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 
@@ -45,13 +58,24 @@ async function leer(file,quitar){
     return c.toDataURL('image/png');
   }finally{URL.revokeObjectURL(u)}
 }
-$('#nuevo').onclick=()=>$('#crear').showModal();
+let editando=null;
+const FONDOS=['cuadros','lunares','corazones','liso'];
+function textosForm(){$('#tituloForm').textContent=editando?'~/editar-filtro':'~/nuevo-filtro';$('#guardarFiltro').textContent=editando?'Guardar cambios':'Guardar filtro'}
+$('#nuevo').onclick=()=>{editando=null;textosForm();$('#crear').showModal()};
+function editar(f){
+  editando=f.id;const F=$('#form').elements,propio=!FONDOS.includes(f.fondo);
+  F.nombre.value=f.nombre;F.frase.value=f.frase||'';F.color.value=f.color;F.fondo.value=propio?'cuadros':f.fondo;F.quitar.checked=false;
+  elegidas.poses=[...f.poses];elegidas.fondoimg=propio?[f.fondo]:[];elegidas.decos=(f.decos||[]).filter(d=>d.startsWith('data:'));
+  for(const k in elegidas)miniaturas(k);
+  textosForm();$('#crear').showModal();
+}
+$('#crear').addEventListener('close',()=>{editando=null;$('#form').reset();for(const k in elegidas){elegidas[k]=[];miniaturas(k)}textosForm()});
 
 /* imágenes elegidas, con miniatura y botón para quitar */
 const elegidas={poses:[],fondoimg:[],decos:[]};
 function miniaturas(k){
-  const caja=$(`.minis[data-de="${k}"]`);caja.querySelectorAll('img').forEach(i=>URL.revokeObjectURL(i.src));caja.replaceChildren();
-  elegidas[k].forEach((a,i)=>{const m=el('div','mini'),im=el('img'),b=el('button','','Borrar');im.src=URL.createObjectURL(a);im.alt=a.name;b.type='button';
+  const caja=$(`.minis[data-de="${k}"]`);caja.querySelectorAll('img').forEach(i=>{if(i.src.startsWith('blob:'))URL.revokeObjectURL(i.src)});caja.replaceChildren();
+  elegidas[k].forEach((a,i)=>{const m=el('div','mini'),im=el('img'),b=el('button','','Borrar');im.src=typeof a==='string'?a:URL.createObjectURL(a);im.alt=a.name||'imagen';b.type='button';
     b.onclick=()=>{elegidas[k].splice(i,1);miniaturas(k)};m.append(im,b);caja.append(m)});
 }
 for(const k in elegidas)$('#form').elements[k].onchange=e=>{
@@ -65,36 +89,111 @@ $('#form').onsubmit=async e=>{
   if(!elegidas.poses.length)return alert('Elige al menos una imagen del personaje');
   btn.disabled=true;
   try{
-    const f={id:'m'+Date.now(),nombre:F.nombre.value.trim()||'Sin nombre',color:F.color.value,frase:F.frase.value.trim(),fondo:F.fondo.value,poses:[],decos:['corazon','estrella','mono','ventana']};
-    for(const a of elegidas.poses)f.poses.push(await leer(a,F.quitar.checked));
-    if(elegidas.fondoimg[0])f.fondo=await leer(elegidas.fondoimg[0]);
-    for(const a of elegidas.decos)f.decos.unshift(await leer(a,F.quitar.checked));
+    const dato=(a,q)=>typeof a==='string'?a:leer(a,q); // texto = imagen ya guardada, File = imagen nueva
+    const f={id:editando||'m'+Date.now(),nombre:F.nombre.value.trim()||'Sin nombre',color:F.color.value,frase:F.frase.value.trim(),fondo:F.fondo.value,poses:[]};
+    for(const a of elegidas.poses)f.poses.push(await dato(a,F.quitar.checked));
+    if(elegidas.fondoimg[0])f.fondo=await dato(elegidas.fondoimg[0]);
+    const propias=[];for(const a of elegidas.decos)propias.push(await dato(a,F.quitar.checked));
+    f.decos=[...propias,'corazon','estrella','mono','ventana'];
     await tx('readwrite',s=>s.put(f));
-    e.target.reset();for(const k in elegidas){elegidas[k]=[];miniaturas(k)}$('#crear').close();pintar();
+    $('#crear').close();pintar();
   }catch(err){alert('No pude guardar el filtro. Prueba con imágenes JPG o PNG más livianas.')}
   btn.disabled=false;
 };
 
-/* ---------- compartir e importar filtros (como archivo, sin servidor) ---------- */
-async function compartir(f){
-  const {id,...datos}=f,nombre=(f.nombre.replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'filtro')+'.hoshi.txt';
-  const a=new File([JSON.stringify({app:'hoshipiku',filtro:datos})],nombre,{type:'text/plain'});
-  if(navigator.canShare?.({files:[a]})){try{return await navigator.share({files:[a]})}catch(e){if(e.name==='AbortError')return}}
-  const l=el('a');l.href=URL.createObjectURL(a);l.download=nombre;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000);
+/* ---------- comunidad: perfil, subir y abrir filtros de otros ---------- */
+const SVG_BORRAR='<svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+
+// reduce una imagen (data URL) para que quepa en la nube
+async function reducir(src,max,tipo,q,cuadrado,tope=900000){
+  const i=await cargar(src);let m=max;
+  for(;;){
+    const c=el('canvas'),g=c.getContext('2d');
+    if(cuadrado){const s=Math.min(i.width,i.height);c.width=c.height=m;if(tipo==='jpeg'){g.fillStyle='#fff';g.fillRect(0,0,m,m)}g.drawImage(i,(i.width-s)/2,(i.height-s)/2,s,s,0,0,m,m)}
+    else{const k=Math.min(1,m/Math.max(i.width,i.height));c.width=Math.max(1,Math.round(i.width*k));c.height=Math.max(1,Math.round(i.height*k));if(tipo==='jpeg'){g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height)}g.drawImage(i,0,0,c.width,c.height)}
+    const d=c.toDataURL('image/'+tipo,q);
+    if(d.length<tope||m<=120)return d;
+    m=Math.round(m*.75);
+  }
 }
-$('#archivoFiltro').onchange=async e=>{
+
+let perfil=null,fotoPerfil=null,resolverPerfil=null;
+try{perfil=JSON.parse(localStorage.getItem('hp_perfil'))}catch{}
+function miniPerfil(){
+  const c=$('#miniPerfil');c.replaceChildren();
+  if(fotoPerfil){const m=el('div','mini'),im=el('img');im.src=fotoPerfil;im.alt='tu foto';m.append(im);c.append(m)}
+}
+function pedirPerfil(forzar){
+  if(perfil&&!forzar)return Promise.resolve(perfil);
+  $('#perfilForm').elements.nombreP.value=perfil?.nombre||'';fotoPerfil=perfil?.foto||null;miniPerfil();
+  $('#perfil').showModal();
+  return new Promise(ok=>resolverPerfil=ok);
+}
+$('#perfil').addEventListener('close',()=>{const r=resolverPerfil;resolverPerfil=null;r?.(perfil)});
+$('#perfilForm').elements.fotoP.onchange=async e=>{
   const a=e.target.files[0];e.target.value='';if(!a)return;
-  try{
-    if(a.size>25e6)throw 0;
-    const j=JSON.parse(await a.text()),f=j.filtro,img=s=>typeof s==='string'&&s.startsWith('data:image/');
-    if(j.app!=='hoshipiku'||!Array.isArray(f.poses)||!f.poses.length||f.poses.length>4||!f.poses.every(img))throw 0;
-    const limpio={id:'m'+Date.now(),nombre:String(f.nombre||'Sin nombre').slice(0,30),frase:String(f.frase||'').slice(0,12),color:/^#[0-9a-f]{6}$/i.test(f.color)?f.color:'#9fb7c4',
-      fondo:img(f.fondo)||['cuadros','lunares','corazones','liso'].includes(f.fondo)?f.fondo:'cuadros',poses:f.poses,
-      decos:(Array.isArray(f.decos)?f.decos:[]).filter(d=>img(d)||['corazon','estrella','mono','ventana'].includes(d)).slice(0,20)};
-    await Promise.all(limpio.poses.map(cargar));
-    await tx('readwrite',s=>s.put(limpio));$('#buscar').value='';pintar();alert('Filtro "'+limpio.nombre+'" importado');
-  }catch{alert('Ese archivo no es un filtro de ほしピク válido.')}
+  try{fotoPerfil=await reducir(await leer(a),160,'jpeg',.85,true);miniPerfil()}catch{alert('No pude leer esa foto. Prueba con otra.')}
 };
+$('#perfilForm').onsubmit=e=>{
+  e.preventDefault();
+  if(!fotoPerfil)return alert('Elige una foto de perfil');
+  perfil={nombre:e.target.elements.nombreP.value.trim().slice(0,20),foto:fotoPerfil};
+  try{localStorage.setItem('hp_perfil',JSON.stringify(perfil))}catch{}
+  $('#perfil').close();pintar();
+};
+$('#miPerfil').onclick=()=>pedirPerfil(true);
+
+async function subir(f){
+  const N=window.nube;
+  if(!N?.listo)return alert('La comunidad aún no está configurada.');
+  const p=await pedirPerfil();if(!p)return;
+  if(!confirm('¿Subir "'+f.nombre+'" a la comunidad como @'+p.nombre+'?\nSe publicará cuando sea aprobado.'))return;
+  document.body.style.cursor='progress';
+  try{await N.subir(f,p);alert('¡Listo! Tu filtro quedó en revisión y aparecerá en Comunidad cuando sea aprobado.')}
+  catch(e){alert('No pude subirlo ('+(e.code||e.message||'error')+'). Revisa tu conexión e inténtalo de nuevo.')}
+  document.body.style.cursor='';
+}
+
+async function cargarComunidad(){
+  if(!window.nube?.listo)return pintar();
+  cargandoCom=true;pintar();
+  try{comunidad=await window.nube.listar()}catch(e){comunidad=[];alert('No pude cargar la comunidad ('+(e.code||'error')+').')}
+  cargandoCom=false;pintar();
+}
+async function abrirNube(f){
+  document.body.style.cursor='progress';
+  try{
+    if(!f._lleno){
+      const im=await window.nube.imgs(f.id),poses=[],propias=[];
+      for(let i=0;i<(f.npos||0);i++)if(im['p'+i])poses.push(im['p'+i]);
+      for(let i=0;i<(f.ndec||0);i++)if(im['d'+i])propias.push(im['d'+i]);
+      if(!poses.length)throw new Error('sin imágenes');
+      f.poses=poses;f.decos=[...propias,'corazon','estrella','mono','ventana'];
+      if(f.fondo==='img')f.fondo=im.f||'cuadros';
+      f._lleno=1;
+    }
+    await abrir(f);
+  }catch(e){alert('No pude abrir este filtro. Revisa tu conexión.')}
+  document.body.style.cursor='';
+}
+function barraComu(){
+  if(perfil){$('#perfilFoto').src=perfil.foto;$('#perfilNombre').textContent=perfil.nombre}
+  const b=$('#adminBtn');b.hidden=location.hash!=='#admin';b.textContent=window.nube?.esAdmin?'Salir de admin':'Entrar como admin';
+}
+function textoVacio(q,fallo){
+  if(q)return 'No encontré ese nombre';
+  if(tab==='comunidad')return !window.nube?.listo?'La comunidad aún no está configurada.':cargandoCom?'Cargando…':'Aún no hay filtros en la comunidad. ¡Sube el primero!';
+  if(tab==='mios'&&fallo)return 'No pude leer tus filtros guardados. Sal del modo incógnito o revisa que el navegador permita guardar datos.';
+  return 'Aún no hay filtros. ¡Crea el primero!';
+}
+$('#adminBtn').onclick=()=>{if(window.nube?.esAdmin)window.nube.salir();else $('#adminD').showModal()};
+$('#adminForm').onsubmit=async e=>{
+  e.preventDefault();const F=e.target.elements;
+  try{await window.nube.entrar(F.correo.value.trim(),F.clave.value);F.clave.value='';$('#adminD').close()}
+  catch(err){alert('No pude entrar: '+(err.message||err.code))}
+};
+addEventListener('nube-auth',()=>{if(tab==='comunidad')cargarComunidad();else pintar()});
+addEventListener('hashchange',()=>{if(tab==='comunidad')barraComu()});
 
 /* ---------- stickers propios dibujados con código ---------- */
 function sticker(tipo){
@@ -221,12 +320,25 @@ async function armar(){
   g.font="28px 'JetBrains Mono',monospace";g.fillText(filtro.nombre+'  /  '+(filtro.frase||'ほしピク'),320,y+43,440);
   const blob=await new Promise(r=>c.toBlob(r,'image/png'));
   archivo=new File([blob],'hoshipiku-'+Date.now()+'.png',{type:'image/png'});
-  URL.revokeObjectURL($('#final').src);$('#final').src=URL.createObjectURL(blob);$('#resultado').showModal();
+  URL.revokeObjectURL($('#final').src);$('#final').src=URL.createObjectURL(blob);$('#aviso-desc').hidden=true;$('#resultado').showModal();
 }
-$('#guardar').onclick=async()=>{
-  if(/iPhone|iPad|Android/i.test(navigator.userAgent)&&navigator.canShare?.({files:[archivo]})){try{await navigator.share({files:[archivo]})}catch{}return}
-  const a=el('a');a.href=$('#final').src;a.download=archivo.name;a.click();
+function bajar(file){ // descarga directa (funciona en Android y escritorio)
+  const l=el('a'),u=URL.createObjectURL(file);l.href=u;l.download=file.name;l.style.display='none';document.body.append(l);l.click();
+  setTimeout(()=>{l.remove();URL.revokeObjectURL(u)},4000);
+}
+$('#guardar').onclick=()=>{
+  if(!archivo)return;
+  bajar(archivo);
+  const m=$('#aviso-desc');m.hidden=false;
+  m.textContent='✓ Foto descargada. Búscala en tu galería o en Descargas. También puedes compartirla aquí abajo.';
 };
+$('#compartirFoto').onclick=async()=>{
+  if(!archivo)return;
+  if(navigator.canShare?.({files:[archivo]})){try{await navigator.share({files:[archivo],title:'ほしピク'});return}catch(e){if(e.name==='AbortError')return}}
+  bajar(archivo);alert('Tu navegador no permite compartir directo; descargué la foto para que la compartas desde tu galería.');
+};
+$('#resultado').addEventListener('close',()=>{$('#aviso-desc').hidden=true});
+$('#resultado').addEventListener('show',()=>{});
 document.addEventListener('visibilitychange',()=>{if($('#camara').hidden)return;if(document.hidden)apagar();else encender()});
 
 /* ---------- arranque ---------- */

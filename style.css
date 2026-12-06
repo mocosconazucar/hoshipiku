@@ -21,7 +21,7 @@ header p{font:11px 'JetBrains Mono',monospace;color:var(--crema)}
 .busca{display:flex;flex-direction:row;align-items:center;gap:10px;border-radius:99px;padding:0 16px}
 #buscar{flex:1;min-width:0;background:none;border:0;outline:0;padding:13px 0;font-size:16px}
 input::placeholder{color:#ffffffa0}
-.tabs{position:fixed;left:50%;translate:-50% 0;bottom:calc(14px + env(safe-area-inset-bottom));width:min(90vw,360px);z-index:5}
+.tabs{position:fixed;left:50%;translate:-50% 0;bottom:calc(14px + env(safe-area-inset-bottom));width:min(94vw,430px);z-index:5}
 .tabs,.grupo{display:flex;gap:4px;padding:5px;border-radius:99px;align-items:center}
 .tabs button,.grupo button{flex:1;display:flex;justify-content:center;align-items:center;gap:8px;padding:10px;border-radius:99px;font-weight:600;font-size:14px;transition:.25s}
 .tabs .on,.grupo .on{background:rgba(255,255,255,.85);color:#1b1d22}
@@ -36,7 +36,9 @@ input::placeholder{color:#ffffffa0}
 .tarjeta strong{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tarjeta small{font:11px 'JetBrains Mono',monospace;color:var(--hielo);white-space:nowrap}
 .tarjeta .borrar{position:absolute;z-index:2;right:10px;top:10px;background:rgba(24,26,32,.65);border-radius:50%;width:36px;height:36px;display:grid;place-items:center}
-.tarjeta .compartir{position:absolute;z-index:2;right:54px;top:10px;background:rgba(24,26,32,.65);border-radius:50%;width:36px;height:36px;display:grid;place-items:center}
+.tarjeta .compartir{position:absolute;z-index:2;right:54px;top:10px;background:rgba(255,255,255,.88);color:#1b1d22;border-radius:99px;height:36px;padding:0 14px 0 10px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
+.tarjeta .editar{position:absolute;z-index:2;left:10px;top:10px;background:rgba(24,26,32,.65);border:1px solid var(--linea);border-radius:99px;height:36px;padding:0 14px 0 10px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
+.aviso-desc{font-size:13px;text-align:center;padding:10px;border-radius:14px;background:rgba(191,227,230,.16);border:1px solid var(--linea);color:var(--hielo)}
 #importar{position:relative;flex-direction:row;cursor:pointer;font-size:15px}#importar input{position:absolute;width:1px;height:1px;opacity:0}
 .vacio{text-align:center;padding:24px;border-radius:22px}
 .boton{display:flex;justify-content:center;align-items:center;gap:8px;background:rgba(255,255,255,.88);color:#1b1d22;font-weight:600;padding:13px 18px;border-radius:99px}
@@ -92,3 +94,12 @@ option{color:#1b1d22}input[type=color]{height:46px}.check{flex-direction:row}
 @keyframes flash{20%{opacity:1}}
 @keyframes llena{from{width:0}to{width:100%}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important}#codigo{display:none}}
+
+.tabs button{gap:6px;padding:10px 4px;font-size:13px}
+.comu{border-radius:22px;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.comu p{opacity:.9;line-height:1.4}
+.perfil-chip{display:flex;align-items:center;gap:10px;text-align:left}
+.perfil-chip img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:1px solid var(--linea)}
+.perfil-chip span{display:flex;flex-direction:column}
+.perfil-chip small{font:11px 'JetBrains Mono',monospace;color:var(--hielo)}
+.tarjeta .autor{position:absolute;z-index:2;left:10px;top:10px;width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid #fff}

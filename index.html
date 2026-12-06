@@ -28,19 +28,24 @@
     <div class="reloj vidrio"><strong id="grande"></strong><span id="fecha"></span></div>
   </div>
   <label class="busca vidrio"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg><input id="buscar" type="search" placeholder="buscar por nombre… yidhari"></label>
+  <div id="comu" class="comu vidrio" hidden>
+    <button id="miPerfil" class="perfil-chip" type="button"><img id="perfilFoto" alt=""><span><b id="perfilNombre"></b><small>editar perfil</small></span></button>
+    <p>Aquí están los filtros de otras personas. Para subir el tuyo, ve a <b>Mis filtros</b> y toca <b>Subir</b>; aparecerá aquí cuando sea aprobado.</p>
+    <button id="adminBtn" class="boton suave" type="button" hidden>Entrar como admin</button>
+  </div>
   <section id="lista"></section>
   <button id="nuevo" class="boton ancho" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Crear filtro</button>
-  <label id="importar" class="boton suave ancho" hidden>Importar filtro recibido<input id="archivoFiltro" type="file" accept=".txt,.json,text/plain,application/json"></label>
-  <p class="nota">iPhone: Safari → Compartir → “Agregar a inicio”</p>
+    <p class="nota">iPhone: Safari → Compartir → “Agregar a inicio”</p>
   <nav class="tabs vidrio">
     <button data-tab="publicos" class="on"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.8 6.400 20l1.300-6.200L3 9.500l6.300-.7z"/></svg>Filtros</button>
     <button data-tab="mios"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>Mis filtros</button>
+    <button data-tab="comunidad"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 19v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1M10 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1a3 3 0 0 0-2-2.800M16 5.200a3 3 0 0 1 0 5.600"/></svg>Comunidad</button>
   </nav>
 </main>
 
 <dialog id="crear">
   <form class="ventana vidrio" id="form">
-    <div class="titulo"><span>~/nuevo-filtro</span><button type="button" data-cerrar aria-label="cerrar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="titulo"><span id="tituloForm">~/nuevo-filtro</span><button type="button" data-cerrar aria-label="cerrar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <div class="cuerpo">
       <label>Nombre del personaje<input name="nombre" required maxlength="30" placeholder="Yidhari"></label>
       <label>Texto japonés de la foto<input name="frase" maxlength="12" placeholder="ほしピク (ej: 星, 愛, 大好き)"></label>
@@ -51,6 +56,29 @@
       <div class="campo"><label>Tus decoraciones (opcional)<span class="elegir">Elegir decoraciones</span><input class="oculto" name="decos" type="file" accept="image/*" multiple></label><div class="minis" data-de="decos"></div></div>
       <label>Color del tema<input name="color" type="color" value="#9fb7c4"></label>
       <button class="boton ancho" id="guardarFiltro">Guardar filtro</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="perfil">
+  <form class="ventana vidrio" id="perfilForm">
+    <div class="titulo"><span>~/tu-perfil</span><button type="button" data-cerrar aria-label="cerrar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="cuerpo">
+      <p class="aviso-desc">Antes de entrar a la comunidad, elige un nombre de usuario y una foto. Se mostrarán junto a los filtros que subas.</p>
+      <label>Tu nombre de usuario<input name="nombreP" required maxlength="20" placeholder="hoshi_fan" autocomplete="off"></label>
+      <div class="campo"><label>Tu foto<span class="elegir">Elegir foto</span><input class="oculto" name="fotoP" type="file" accept="image/*"></label><div class="minis" id="miniPerfil"></div></div>
+      <button class="boton ancho">Guardar y continuar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="adminD">
+  <form class="ventana vidrio" id="adminForm">
+    <div class="titulo"><span>~/admin</span><button type="button" data-cerrar aria-label="cerrar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="cuerpo">
+      <label>Correo<input name="correo" type="email" required autocomplete="username"></label>
+      <label>Contraseña<input name="clave" type="password" required autocomplete="current-password"></label>
+      <button class="boton ancho">Entrar</button>
     </div>
   </form>
 </dialog>
@@ -76,11 +104,14 @@
   <div class="ventana vidrio">
     <div class="titulo"><span>~/mi-fotito.png</span><button data-cerrar aria-label="cerrar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <div class="cuerpo"><img id="final" alt="tu foto">
-      <button class="boton ancho" id="guardar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Guardar foto</button>
+      <button class="boton ancho" id="guardar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Descargar foto</button>
+      <p id="aviso-desc" class="aviso-desc" hidden></p>
+      <button class="boton suave ancho" id="compartirFoto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m-4 4 4-4 4 4M8 11H6v9h12v-9h-2"/></svg>Compartir…</button>
       <button class="boton suave ancho" data-cerrar>Tomar otra</button>
     </div>
   </div>
 </dialog>
 <script src="app.js"></script>
+<script type="module" src="nube.js"></script>
 </body>
 </html>
